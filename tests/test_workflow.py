@@ -1,8 +1,8 @@
-import csv,shutil,tempfile,unittest,subprocess,sys,json,threading,http.client,re
+import csv,shutil,tempfile,unittest,subprocess,sys,json,threading,http.client,re,sqlite3
 from pathlib import Path
 from urllib.parse import urlencode
 from unittest.mock import patch
-from accessreview.core import reconcile,ingest,rows,decide,export,write_new,ReviewError
+from accessreview.core import reconcile,ingest,rows,decide,export,write_new,ReviewError,connect
 from accessreview.web import make_server
 ROOT=Path(__file__).resolve().parents[1]
 AS_OF="2026-12-30"
@@ -18,6 +18,20 @@ class ReviewTest(unittest.TestCase):
         with (self.src/file).open("a",encoding="utf-8") as f:f.write(line+"\n")
     def replace(self,file,a,b):
         p=self.src/file;p.write_text(p.read_text().replace(a,b),encoding="utf-8")
+    def test_connection_closed_and_rollback(self):
+        with connect(self.db) as db:
+            self.assertEqual(db.execute("SELECT 1").fetchone()[0],1)
+        with self.assertRaises(sqlite3.ProgrammingError):db.execute("SELECT 1")
+        with self.assertRaises(ReviewError):
+            with connect(self.db) as db:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute("INSERT INTO runs VALUES(?,?,?,?)",("X",AS_OF,"{}","{}"))
+                raise ReviewError("rejected")
+        with self.assertRaises(sqlite3.ProgrammingError):db.execute("SELECT 1")
+        with connect(self.db) as reopened:
+            self.assertEqual(reopened.execute("SELECT count(*) FROM runs").fetchone()[0],0)
+        self.db.unlink()
+        self.assertFalse(self.db.exists())
     def test_exact_fixture(self):
         c=self.result["counts"]
         self.assertEqual((c["employees"],c["accounts"],c["grants"],c["exceptions"],c["findings"],c["active_exception_grants"]),(8,11,15,3,10,1))

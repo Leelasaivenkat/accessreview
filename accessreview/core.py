@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv, datetime as dt, hashlib, io, json, re, sqlite3, os, tempfile
 from pathlib import Path
 from collections import defaultdict, Counter
+from contextlib import contextmanager
 SCHEMA = {
  "employees.csv": ("employee_id","status","role","previous_role","effective_date"),
  "accounts.csv": ("account_id","employee_id","system","enabled"),
@@ -146,15 +147,20 @@ def reconcile(folder,as_of):
     if len(ids)!=len(set(ids)): raise ReviewError("Finding identity collision.")
     return {"run_id":run,"as_of":as_of,"sources":sources,"counts":{"employees":len(E),"accounts":len(A),"grants":len(G),"policy_rows":len(P),"exceptions":len(X),"active_exception_grants":len(active_exceptions),"findings":len(findings),"by_code":dict(Counter(f["code"] for f in findings)),"by_severity":dict(Counter(f["severity"] for f in findings))},"findings":findings}
 
+@contextmanager
 def connect(path):
     db=sqlite3.connect(path,timeout=15,isolation_level=None)
-    db.row_factory=sqlite3.Row; db.execute("PRAGMA foreign_keys=ON")
-    db.executescript("""
-    CREATE TABLE IF NOT EXISTS runs(run_id TEXT PRIMARY KEY, as_of TEXT NOT NULL, sources TEXT NOT NULL, counts TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS findings(finding_id TEXT PRIMARY KEY,run_id TEXT NOT NULL REFERENCES runs, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', revision INTEGER NOT NULL DEFAULT 0);
-    CREATE TABLE IF NOT EXISTS events(event_id INTEGER PRIMARY KEY AUTOINCREMENT,finding_id TEXT NOT NULL REFERENCES findings, revision INTEGER NOT NULL, reviewer TEXT NOT NULL,decision TEXT NOT NULL,reason TEXT NOT NULL,recorded_at TEXT NOT NULL,UNIQUE(finding_id,revision));
-    """)
-    return db
+    try:
+        db.row_factory=sqlite3.Row; db.execute("PRAGMA foreign_keys=ON")
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS runs(run_id TEXT PRIMARY KEY, as_of TEXT NOT NULL, sources TEXT NOT NULL, counts TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS findings(finding_id TEXT PRIMARY KEY,run_id TEXT NOT NULL REFERENCES runs, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', revision INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS events(event_id INTEGER PRIMARY KEY AUTOINCREMENT,finding_id TEXT NOT NULL REFERENCES findings, revision INTEGER NOT NULL, reviewer TEXT NOT NULL,decision TEXT NOT NULL,reason TEXT NOT NULL,recorded_at TEXT NOT NULL,UNIQUE(finding_id,revision));
+        """)
+        with db:
+            yield db
+    finally:
+        db.close()
 
 def ingest(path,result):
     with connect(path) as db:

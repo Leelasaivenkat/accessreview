@@ -21,3 +21,20 @@ jobs:
       - run: node tests/test_browser.mjs
         env:
           PYTHON: python
+  browser-desktop-mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Actual desktop and phone-sized Chromium UI
+        run: ACCESSREVIEW_SCREENSHOTS=/tmp/accessreview-browser python scripts/browser_qa.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accessreview-browser-screenshots
+          path: /tmp/accessreview-browser/*.png
+          if-no-files-found: ignore
