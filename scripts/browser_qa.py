@@ -27,6 +27,9 @@ def check(page, origin, label, output):
         expect(page.locator("#queue article")).to_have_count(10)
         assert page.locator("#metrics .num").all_text_contents() == expected
     width()
+    if label == 'Mobile':
+        assert page.locator('#files').bounding_box()['width'] >= 260, 'File picker must remain easily usable on phone'
+        assert page.locator('#date').bounding_box()['width'] >= 260, 'Date input must remain easily usable on phone'
     page.get_by_role("button", name="Load fictional demo").click()
     expect(message).to_contain_text("10 findings")
     metrics(["10", "1", "10", "0"])
@@ -52,6 +55,9 @@ def check(page, origin, label, output):
     page.locator("#filter").select_option("approve")
     expect(page.locator("#queue article")).to_have_count(1)
     width()
+    if label == 'Mobile':
+        assert critical.get_by_label('Reviewer ID').bounding_box()['width'] >= 260
+        assert critical.get_by_label('Decision').bounding_box()['width'] >= 260
     page.evaluate("window.scrollTo(0,0)")
     if output:
         page.screenshot(path=str(output / ("AccessReview_" + label + ".png")),full_page=True)
