@@ -1,0 +1,5 @@
+role,system,entitlement,required
+Sales,CRM,SalesRead,yes
+Finance,ERP,FinanceRead,yes
+HR,HRIS,HRRead,yes
+HR,HRIS,ReportRead,no

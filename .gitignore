@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+*.sqlite*
+export.json
+*.egg-info/
+build/
+dist/

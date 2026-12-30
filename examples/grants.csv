@@ -1,0 +1,16 @@
+account_id,entitlement,granted_date
+A001,SalesRead,2026-09-01
+A002,SalesRead,2026-10-01
+A003,FinanceRead,2026-12-05
+A004,HRRead,2026-09-01
+A004,PayrollExport,2026-10-01
+A005,HRRead,2026-09-01
+A006,SalesRead,2026-09-01
+A007,FinanceRead,2026-09-01
+A007,Admin,2026-10-01
+A008,FinanceRead,2026-09-01
+A009,SalesRead,2026-09-01
+A010,SalesRead,2026-09-01
+A010,Admin,2026-10-01
+A011,FinanceRead,2026-09-01
+A999,Read,2026-09-01

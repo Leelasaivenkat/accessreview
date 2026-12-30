@@ -1,0 +1,12 @@
+account_id,employee_id,system,enabled
+A001,E001,CRM,yes
+A002,E002,CRM,yes
+A003,E002,ERP,yes
+A004,E003,HRIS,yes
+A005,E004,HRIS,no
+A006,E005,CRM,yes
+A007,E006,ERP,yes
+A008,E007,ERP,yes
+A009,E999,CRM,yes
+A010,E008,CRM,yes
+A011,E001,ERP,no

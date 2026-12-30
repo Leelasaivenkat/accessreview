@@ -1,0 +1,12 @@
+# AccessReview verification report
+Version 1.0.0, Linux, Python 3.12.16.
+
+- Actual deterministic sample reconciliation: 8 employee records, 11 accounts, 15 entitlement grants, 4 role rules, 3 exception records.
+- 10 findings: one each terminated active account, residual transfer access, expired exception, excess access, leave account, missing required access, orphan account, unknown role, unmapped grant and unmapped exception. Severity 1 critical / 6 high / 3 medium. One valid exception suppresses inappropriate revocation advice.
+- 31/31 Python unit/integration tests pass, including real subprocess CLI and loopback HTTP GET, POST, filter, export, origin/host/CSRF refusal, optimistic concurrent revision and no-overwrite.
+- Exact source and as-of SHA-bound run ID: 57d4da12cf35fc8a3e23071d4b1d8a91be93071758f2437cc86ebcadb54aa543.
+- Demo records explicit approval for the fictional terminated account, rejects stale second decision, exports one advisory request and one audit event. No external account change.
+
+The dashboard server was tested against real HTTP requests. The standalone responsive browser engine was executed in Node v24 and matched Python exactly for all five SHA-256 source inputs, run ID, finding counts, 10 full finding bodies and IDs. Additional tests validated malformed inputs, duplicate keys, inclusive expiry, advisory-action gate, stale review, superseded approval and actual JSON export creation. Responsive/offline HTML structure and no external scripts/styles were statically checked. Browser session reviews are memory-only, unlike persistent SQLite. A browser renderer was unavailable (Chromium wrapper exists but its binary is missing), so the visual browser experience was not independently inspected. The CLI presentation is a captured real PTY session with original local Flite synthetic narration, not an interactive UI screen capture, still slideshow, or invented output. FFmpeg full decode passed; H.264 1280×720 / 24fps, AAC mono 48 kHz, 62.375 seconds, 1,657,847 bytes, mean audio −17.8dBFS and peak −3.8dBFS. An actual output frame was visually inspected; no independent by-ear check. SHA256 d46999e6537f9a84b61c49826ff9fe995e055df13e02724007be3deb94167e9d. Cross-platform hosted CI has not yet run.
+
+No real employee records, actual provider integration, compliance certification, external adoption, or independent unaided author claims. Snapshot completeness and decision authority remain operator responsibilities.

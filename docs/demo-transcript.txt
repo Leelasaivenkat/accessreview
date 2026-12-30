@@ -1,0 +1,33 @@
+review$ python scripts/demo.py ingest
+Snapshot reconciled: 8 employees | 11 accounts | 15 grants
+Findings: 10 | {'critical': 1, 'high': 6, 'medium': 3}
+Active time-limited exception grants: 1
+New run: True | Evidence ID: 57d4da12cf35
+review$ python scripts/demo.py queue
+Pending review queue (fictional identities)
+critical TERMINATED_ACTIVE_ACCOUNT E001  A001
+high     EXCESS_ACCESS             E008  A010
+high     EXPIRED_EXCEPTION         E003  A004
+high     ORPHAN_ACTIVE_ACCOUNT     E999  A009
+high     TRANSFER_RESIDUAL_ACCESS  E002  A002
+high     UNKNOWN_ROLE              E007  -
+high     UNMAPPED_GRANT            -     A999
+medium   LEAVE_ACTIVE_ACCOUNT      E005  A006
+medium   MISSING_REQUIRED_ACCESS   E004  -
+medium   UNMAPPED_EXCEPTION        E999  -
+review$ python scripts/demo.py approve
+Review: 228b4e45bec39fe4a3c736b9 | Enabled account mapped to terminated employee.
+Saved decision: approve | revision: 1
+Actual account change: False
+review$ python scripts/demo.py stale
+Review: 228b4e45bec39fe4a3c736b9 | Enabled account mapped to terminated employee.
+AccessReview: Finding changed; refresh and review current revision.
+review$ python scripts/demo.py export
+Approved requests: 1 | Audit events: 1
+Actual account change: False
+review$ python scripts/demo.py inspect
+Export: advisory records, not automation instructions.
+REQUEST_DISABLE A001 | reviewer REV01 | request_only True
+Audit revisions: 1 | execution_performed: False
+Source snapshots remain unchanged.
+review$ 

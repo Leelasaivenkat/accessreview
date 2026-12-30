@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AccessReview | Offline Review Desk</title>
+<style>
+:root{font-family:system-ui,-apple-system,sans-serif;color:#17313d;background:#eff5f7;--ink:#163745;--teal:#087f73}
+*{box-sizing:border-box}body{margin:0}header{padding:36px clamp(18px,5vw,72px) 70px;background:linear-gradient(130deg,#102c3c,#185855);color:white}
+header small{font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#99e4d7}h1{font-size:clamp(30px,6vw,50px);margin:10px 0}header p{max-width:640px;color:#d3e5e5;margin:0;line-height:1.55}
+main{max-width:1380px;margin:auto;padding:0 clamp(16px,4vw,46px) 30px;position:relative;margin-top:-38px}section,.tile{background:white;border:1px solid #dce9ec;border-radius:18px;box-shadow:0 7px 20px #173b4d12}
+section{padding:clamp(14px,3vw,25px);margin-bottom:18px}h2{margin:0 0 8px;font-size:22px}.sub{color:#5b7380;font-size:13px;line-height:1.5}.row{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.grow{flex:1;min-width:min(100%,250px)}
+label{display:block;font-size:13px;font-weight:650;color:#45616a;margin-bottom:5px}input,select,textarea{width:100%;min-height:43px;font:inherit;border:1px solid #b8cbd0;border-radius:10px;padding:9px;background:#fff;color:#17313d}
+textarea{resize:vertical;min-height:65px}button{background:var(--teal);color:white;border:0;border-radius:10px;padding:12px 15px;font-weight:750;font-size:14px;cursor:pointer;min-height:44px}button.secondary{background:#e4eff0;color:#194a4b}button:disabled{opacity:.5;cursor:not-allowed}
+small.mono{font-family:monospace;overflow-wrap:anywhere}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.tile{padding:16px}.tile .num{font-weight:800;font-size:30px;margin-top:5px}.tile .label{font-size:12px;color:#56727a;text-transform:uppercase;letter-spacing:.6px}
+.queue{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.finding{border:1px solid #dce8ec;border-radius:14px;padding:16px;min-width:0}.head{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.tag{display:inline-flex;padding:5px 8px;border-radius:20px;font-size:11px;font-weight:800}.critical{background:#fee3e8;color:#9a2940}.high{background:#ffe9d4;color:#975415}.medium{background:#dceafa;color:#2c5682}.pending{background:#dfe7eb;color:#365466}.approve{background:#d6f2e7;color:#166849}.defer,.waive{background:#f7eacf;color:#815510}
+.finding h3{margin:9px 0;font-size:17px}.meta{color:#617781;overflow-wrap:anywhere;font-size:13px}.finding p{line-height:1.45;font-size:14px}.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:12px}.controls .wide{grid-column:1/-1}.feedback{border-radius:12px;background:#e3f5ef;color:#146649;padding:10px;line-height:1.4;margin-top:12px;font-size:13px}.error{background:#fce4e6;color:#8c2432}footer{font-size:13px;color:#56727a;line-height:1.5}
+@media(max-width:700px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.queue{grid-template-columns:1fr}.row>*{min-width:0}.finding{padding:13px}.tile .num{font-size:25px}}@media(max-width:360px){.controls{grid-template-columns:1fr}.controls .wide{grid-column:1}}
+</style></head><body>
+<header><small>HR × IT Governance · Local-first</small><h1>AccessReview</h1><p>Check account access against employee lifecycle and role policy. Review the evidence before creating an advisory request. No accounts are changed.</p></header>
+<main>
+<section><h2>1. Load snapshots</h2><p class="sub">Use the fictional sample or select all five CSV files together: employees.csv, accounts.csv, grants.csv, policy.csv, exceptions.csv. Exact field names are documented in the README. Files never leave this browser. Only pseudonymous identifiers, never credentials.</p>
+<div class="row"><div class="grow"><label for="files">Choose CSV files</label><input id="files" type="file" accept=".csv,text/csv" multiple></div><div><label for="date">As-of date</label><input id="date" type="date" value="2026-12-30"></div><button id="run">Analyze files</button><button id="demo" class="secondary">Load fictional demo</button></div>
+<div id="message" role="status" class="feedback" hidden></div></section>
+<div id="results" hidden>
+<div class="metrics" id="metrics"></div>
+<section><div class="row"><div class="grow"><h2>2. Review findings</h2><p class="sub" id="runinfo"></p></div><div><label for="filter">Filter by status</label><select id="filter"><option value="">All</option><option>pending</option><option>approve</option><option>waive</option><option>defer</option></select></div><button id="export">Download JSON request + audit</button></div><p class="sub">Review data stays in this page's memory. Download your JSON before closing or refreshing the page. A new analysis asks before clearing existing reviews. Approval creates an advisory request only.</p></section>
+<section><div id="queue" class="queue"></div></section>
+</div><footer>AccessReview is a local prototype, not authenticated identity governance, a compliance system or a guarantee of accurate source snapshots. The downloadable JSON includes audit metadata; keep it in a private authorized location. No external network calls.</footer></main>
+<script>
+/* ACCESSREVIEW_ENGINE_START */
+const SCHEMA={
+ 'employees.csv':['employee_id','status','role','previous_role','effective_date'],
+ 'accounts.csv':['account_id','employee_id','system','enabled'],
+ 'grants.csv':['account_id','entitlement','granted_date'],
+ 'policy.csv':['role','system','entitlement','required'],
+ 'exceptions.csv':['employee_id','system','entitlement','approved_by','starts','expires']
+};
+const TOKEN=/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$/;
+const MAX_BYTES=8*1024*1024, MAX_ROWS=50000, MAX_FINDINGS=10000;
+function fail(s){throw new Error(s)}
+function canonical(v){if(Array.isArray(v))return '['+v.map(canonical).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';return JSON.stringify(v)}
+async function sha(data){if(!globalThis.crypto?.subtle)fail('This browser context does not support SHA-256. Open securely (HTTPS or supported local browser).');const b=typeof data==='string'?new TextEncoder().encode(data):data;return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('')}
+function date(v,n){if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||v.startsWith('0000')||!Number.isFinite(Date.parse(v+'T00:00:00Z'))||new Date(v+'T00:00:00Z').toISOString().slice(0,10)!==v)fail('Invalid ISO date in '+n+'.');return v}
+function token(v,n,empty=false){if(!(empty&&v==='')&&!TOKEN.test(v))fail('Invalid identifier in '+n+'. Use short non-personal IDs.');return v}
+function key(...v){return v.join('\u001f')}
+function unique(list,fields,name){const map=new Map();for(const r of list){const k=key(...fields.map(f=>r[f]));if(map.has(k))fail('Duplicate key in '+name+'.');map.set(k,r)}return map}
+function parseCsv(raw,fields,name){
+ if(raw.byteLength>MAX_BYTES)fail('Input too large: '+name);
+ let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(raw)}catch{fail('Malformed UTF-8: '+name)}
+ const records=[];let row=[],cell='',quoted=false,closed=false,started=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(quoted){if(c==='"'){if(t[i+1]==='"'){cell+='"';i++}else{quoted=false;closed=true}}else cell+=c;continue}
+  if(c===','||c==='\n'||c==='\r'){row.push(cell);cell='';closed=false;started=false;if(c!==','){if(c==='\r'&&t[i+1]==='\n')i++;records.push(row);row=[];if(records.length>MAX_ROWS+1)fail('Input row limit exceeded.')}continue}
+  if(closed)fail('Malformed quoted CSV: '+name);
+  if(c==='"'&&!started){quoted=true;started=true;continue}
+  if(c==='"')fail('Unexpected quote: '+name);
+  cell+=c;started=true
+ }
+ if(quoted)fail('Unclosed CSV quote: '+name);if(row.length||cell.length||started||closed){row.push(cell);records.push(row)}
+ const h=records.shift();if(!h||canonical(h)!==canonical(fields))fail('Unexpected header in '+name+'.');
+ if(records.length>MAX_ROWS)fail('Input row limit exceeded.');
+ return records.map((r,i)=>{if(r.length!==fields.length)fail('Ragged row in '+name+', record '+(i+2)+'.');return Object.fromEntries(fields.map((f,j)=>[f,r[j]]))})
+}
+async function reconcile(data,asOf){
+ const at=date(asOf,'as_of'),srcs={},parts={};
+ for(const [name,cols] of Object.entries(SCHEMA)){if(!data[name])fail('Missing '+name);const b=data[name];parts[name]=parseCsv(b,cols,name);srcs[name]=await sha(b)}
+ const [emp,acc,grants,policy,exceptions]=Object.keys(SCHEMA).map(n=>parts[n]);
+ for(const e of emp){token(e.employee_id,'employee_id');token(e.role,'role');token(e.previous_role,'previous_role',true);if(!['active','terminated','leave'].includes(e.status))fail('Unknown employment status.');if(date(e.effective_date,'effective_date')>at)fail('Future effective employee record; provide as-of snapshot.')}
+ for(const a of acc){token(a.account_id,'account_id');token(a.system,'system');token(a.employee_id,'employee_id',true);if(!['yes','no'].includes(a.enabled))fail('Enabled must be yes/no.')}
+ for(const g of grants){token(g.account_id,'account_id');token(g.entitlement,'entitlement');if(date(g.granted_date,'granted_date')>at)fail('Future grant; provide as-of snapshot.')}
+ for(const p of policy){for(const f of ['role','system','entitlement'])token(p[f],f);if(!['yes','no'].includes(p.required))fail('Policy required must be yes/no.')}
+ for(const x of exceptions){for(const f of ['employee_id','system','entitlement','approved_by'])token(x[f],f);if(date(x.expires,'expires')<date(x.starts,'starts'))fail('Exception expires before start.')}
+ const E=unique(emp,['employee_id'],'employees'), A=unique(acc,['account_id'],'accounts'), G=unique(grants,['account_id','entitlement'],'grants'),P=unique(policy,['role','system','entitlement'],'policy'),X=unique(exceptions,['employee_id','system','entitlement'],'exceptions');
+ if(!E.size||!P.size)fail('Employee and policy snapshots must contain records.');
+ const roles=new Set(policy.map(p=>p.role)), grantsBy=new Map(),allowed=new Map(),required=new Map();
+ const addMap=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v)};
+ for(const g of grants)addMap(grantsBy,g.account_id,g.entitlement);
+ for(const p of policy){addMap(allowed,key(p.role,p.system),p.entitlement);if(p.required==='yes')addMap(required,p.role,[p.system,p.entitlement])}
+ const run=await sha(canonical({version:"1",as_of:at,sources:srcs})), findings=[],covered=new Set(),activeExceptions=new Set();
+ function add(code,severity,eid='',aid='',system='',ent='',detail='',action='INVESTIGATE'){if(findings.length>=MAX_FINDINGS)fail('Finding limit exceeded; split into independently scoped snapshots.');findings.push({code,employee_id:eid,account_id:aid,system,entitlement:ent,severity,detail,proposed_action:action})}
+ for(const a of acc){const eid=a.employee_id,aid=a.account_id,sys=a.system,e=E.get(eid);if(a.enabled==='no')continue;
+  if(!e){add('ORPHAN_ACTIVE_ACCOUNT','high',eid,aid,sys,'','Enabled account has no matching employee; service/shared accounts need separate inventory.','VERIFY_OWNER');continue}
+  if(e.status==='terminated'){add('TERMINATED_ACTIVE_ACCOUNT','critical',eid,aid,sys,'','Enabled account mapped to terminated employee.','REQUEST_DISABLE');continue}
+  if(e.status==='leave'){add('LEAVE_ACTIVE_ACCOUNT','medium',eid,aid,sys,'','Leave status requires organization-specific policy decision; do not assume revoke.','REVIEW_LEAVE_ACCESS');continue}
+  if(!roles.has(e.role))continue
+  const permitted=new Set(allowed.get(key(e.role,sys))||[]);
+  for(const ent of grantsBy.get(aid)||[]){covered.add(key(eid,sys,ent));if(permitted.has(ent))continue;const x=X.get(key(eid,sys,ent));
+    if(x&&x.starts<=at&&at<=x.expires){activeExceptions.add(key(eid,sys,ent));continue}
+    if(x&&x.expires<at)add('EXPIRED_EXCEPTION','high',eid,aid,sys,ent,'Temporary approval expired before snapshot date.','REQUEST_REVOKE');
+    else if(e.previous_role&&P.has(key(e.previous_role,sys,ent)))add('TRANSFER_RESIDUAL_ACCESS','high',eid,aid,sys,ent,"Current role does not allow prior role's access.",'REQUEST_REVOKE');
+    else add('EXCESS_ACCESS','high',eid,aid,sys,ent,'Current role does not authorize this grant; no active exception.','REQUEST_REVOKE')
+  }
+ }
+ for(const g of grants)if(!A.has(g.account_id))add('UNMAPPED_GRANT','high','',g.account_id,'',g.entitlement,'Grant has no matching account record; validate source completeness.','INVESTIGATE_SOURCE')
+ for(const e of emp){if(e.status!=='active')continue;const eid=e.employee_id;if(!roles.has(e.role)){add('UNKNOWN_ROLE','high',eid,'','','','No approved policy exists for role; access cannot be assessed.','REQUEST_POLICY_REVIEW');continue}
+  for(const [sys,ent] of required.get(e.role)||[])if(!covered.has(key(eid,sys,ent)))add('MISSING_REQUIRED_ACCESS','medium',eid,'',sys,ent,'Required role access is absent on enabled accounts; confirm need before provisioning.','REVIEW_MISSING_ACCESS')
+ }
+ for(const x of exceptions)if(!E.has(x.employee_id))add('UNMAPPED_EXCEPTION','medium',x.employee_id,'',x.system,x.entitlement,'Exception references no matching employee.','INVESTIGATE_SOURCE')
+ await Promise.all(findings.map(async f=>{const {code,employee_id,account_id,system,entitlement}=f;f.finding_id=(await sha(canonical({run,code,employee_id,account_id,system,entitlement}))).slice(0,24);f.status='pending';f.revision=0}));
+ const cmp=(a,b)=>a<b?-1:a>b?1:0,sev={critical:0,high:1,medium:2};findings.sort((a,b)=>sev[a.severity]-sev[b.severity]||cmp(a.code,b.code)||cmp(a.finding_id,b.finding_id));
+ if(new Set(findings.map(f=>f.finding_id)).size!==findings.length)fail('Finding identity collision.');
+ const count=(arr,k)=>arr.reduce((o,f)=>(o[f[k]]=(o[f[k]]||0)+1,o),{});
+ return {run_id:run,as_of:at,sources:srcs,counts:{employees:E.size,accounts:A.size,grants:G.size,policy_rows:P.size,exceptions:X.size,active_exception_grants:activeExceptions.size,findings:findings.length,by_code:count(findings,'code'),by_severity:count(findings,'severity')},findings,audit:[]}
+}
+function decide(state,id,revision,reviewer,decision,reason){
+ token(reviewer,'reviewer');if(!['approve','waive','defer'].includes(decision)||!Number.isInteger(revision)||revision<0)fail('Invalid decision or revision.');
+ reason=reason.trim();if(!reason||reason.length>500||/[\u0000-\u001f]/.test(reason))fail('Decision requires a one-line reason up to 500 characters.');
+ const f=state.findings.find(f=>f.finding_id===id);if(!f)fail('Finding not found.');if(f.revision!==revision)fail('Finding changed; refresh and review current revision.');
+ if(decision==='approve'&&!['REQUEST_DISABLE','REQUEST_REVOKE'].includes(f.proposed_action))fail('Advisory finding cannot be approved for remediation.');
+ f.status=decision;f.revision++;const event={event_id:state.audit.length+1,finding_id:id,revision:f.revision,reviewer,decision,reason,recorded_at:new Date().toISOString()};state.audit.push(event);return event
+}
+function exportReview(state){
+ const approved_requests=state.findings.filter(f=>f.status==='approve').map(f=>{const {status,revision,...body}=f;const e=state.audit.find(e=>e.finding_id===f.finding_id&&e.revision===revision);return {...body,reviewed_revision:revision,reviewer:e.reviewer,reason:e.reason,request_only:true}})
+ return {format:"accessreview-advisory-v1",run_id:state.run_id,as_of:state.as_of,source_sha256:state.sources,execution_performed:false,approved_requests,audit:state.audit.slice()}
+}
+/* ACCESSREVIEW_ENGINE_END */
+const DEMO={"policy.csv": "role,system,entitlement,required\nSales,CRM,SalesRead,yes\nFinance,ERP,FinanceRead,yes\nHR,HRIS,HRRead,yes\nHR,HRIS,ReportRead,no\n", "accounts.csv": "account_id,employee_id,system,enabled\nA001,E001,CRM,yes\nA002,E002,CRM,yes\nA003,E002,ERP,yes\nA004,E003,HRIS,yes\nA005,E004,HRIS,no\nA006,E005,CRM,yes\nA007,E006,ERP,yes\nA008,E007,ERP,yes\nA009,E999,CRM,yes\nA010,E008,CRM,yes\nA011,E001,ERP,no\n", "employees.csv": "employee_id,status,role,previous_role,effective_date\nE001,terminated,Sales,,2026-12-20\nE002,active,Finance,Sales,2026-12-05\nE003,active,HR,,2026-09-01\nE004,active,HR,,2026-09-01\nE005,leave,Sales,,2026-12-01\nE006,active,Finance,,2026-09-01\nE007,active,Unknown,,2026-09-01\nE008,active,Sales,,2026-09-01\n", "grants.csv": "account_id,entitlement,granted_date\nA001,SalesRead,2026-09-01\nA002,SalesRead,2026-10-01\nA003,FinanceRead,2026-12-05\nA004,HRRead,2026-09-01\nA004,PayrollExport,2026-10-01\nA005,HRRead,2026-09-01\nA006,SalesRead,2026-09-01\nA007,FinanceRead,2026-09-01\nA007,Admin,2026-10-01\nA008,FinanceRead,2026-09-01\nA009,SalesRead,2026-09-01\nA010,SalesRead,2026-09-01\nA010,Admin,2026-10-01\nA011,FinanceRead,2026-09-01\nA999,Read,2026-09-01\n", "exceptions.csv": "employee_id,system,entitlement,approved_by,starts,expires\nE003,HRIS,PayrollExport,APP01,2026-11-01,2026-12-15\nE006,ERP,Admin,APP02,2026-12-01,2027-01-31\nE999,CRM,SalesRead,APP03,2026-12-01,2027-01-31\n"};
+const $=id=>document.getElementById(id);let state=null,analysisBusy=false;
+function message(text,error=false){const m=$('message');m.hidden=false;m.className='feedback'+(error?' error':'');m.textContent=text}
+function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+function render(){
+ if(!state)return;$('results').hidden=false;const {findings}=state;$('metrics').replaceChildren();
+ for(const [label,val] of [['Findings',findings.length],['Critical',findings.filter(f=>f.severity==='critical').length],['Pending',findings.filter(f=>f.status==='pending').length],['Approved requests',findings.filter(f=>f.status==='approve').length]]){
+ const card=el('div',undefined,'tile');card.append(el('div',label,'label'),el('div',val,'num'));$('metrics').append(card)}
+ $('runinfo').textContent=state.as_of+' · '+state.counts.employees+' employee records · '+state.counts.accounts+' accounts · '+state.counts.active_exception_grants+' valid exception(s) · Run '+state.run_id.slice(0,12);
+ const list=$('queue');list.replaceChildren();const filter=$('filter').value;const items=findings.filter(f=>!filter||f.status===filter);
+ if(!items.length)list.append(el('p','No findings match this filter.'));
+ for(const f of items){const card=el('article',undefined,'finding'),head=el('div',undefined,'head');head.append(el('span',f.severity.toUpperCase(),'tag '+f.severity),el('span',f.status.toUpperCase(),'tag '+f.status),el('span','Revision '+f.revision,'meta'));
+ card.append(head,el('h3',f.code.replaceAll('_',' ')),el('div',[f.employee_id||'No employee',f.account_id||'No account',f.system||'No system',f.entitlement||'No entitlement'].join(' · '),'meta'),el('p',f.detail),el('div','Proposed: '+f.proposed_action,'meta'),el('small',f.finding_id,'mono'));
+ const controls=el('div',undefined,'controls'),reviewer=el('input'),choice=el('select'),reason=el('textarea'),button=el('button','Save review','wide');
+ reviewer.placeholder='Reviewer ID (e.g. REV01)';reviewer.setAttribute('aria-label','Reviewer ID');reviewer.maxLength=96;
+ for(const [k,label] of [['defer','Investigate / defer'],['waive','Waive with reason'],['approve','Approve request']])if(k!=='approve'||['REQUEST_DISABLE','REQUEST_REVOKE'].includes(f.proposed_action)){const opt=el('option',label);opt.value=k;choice.append(opt)}
+ choice.setAttribute('aria-label','Decision');reason.placeholder='Evidence / reason (no secrets)';reason.className='wide';reason.maxLength=500;reason.setAttribute('aria-label','Review reason');
+ const revision=f.revision;button.onclick=()=>{try{decide(state,f.finding_id,revision,reviewer.value,choice.value,reason.value);message('Review saved. No account change performed.');render()}catch(e){message(e.message,true)}};
+ controls.append(reviewer,choice,reason,button);card.append(controls);list.append(card)
+ }
+}
+async function loadData(d,asOf){if(analysisBusy)return;analysisBusy=true;$('run').disabled=true;$('demo').disabled=true;try{const result=await reconcile(d,asOf);if(state?.audit.length&&state.run_id!==result.run_id&&!confirm('New snapshot will clear local reviews. Export first or continue?'))return;if(state?.run_id!==result.run_id)state=result;message('Analysis ready. '+state.counts.findings+' findings. Source files stay unchanged.');render()}catch(e){message(e.message,true)}finally{analysisBusy=false;$('run').disabled=false;$('demo').disabled=false}}
+$('demo').onclick=()=>{$('date').value='2026-12-30';loadData(Object.fromEntries(Object.entries(DEMO).map(([n,s])=>[n,new TextEncoder().encode(s)])),$('date').value)};
+$('run').onclick=async()=>{try{const files=Array.from($('files').files),d={};for(const f of files){if(!Object.hasOwn(SCHEMA,f.name)||d[f.name])fail('Select each of the five exact CSV filenames once.');if(f.size>MAX_BYTES)fail('File too large: '+f.name);d[f.name]=new Uint8Array(await f.arrayBuffer())}await loadData(d,$('date').value)}catch(e){message(e.message,true)}};
+$('filter').onchange=render;
+$('export').onclick=()=>{if(!state)return;const b=new Blob([JSON.stringify(exportReview(state),null,2)],{type:'application/json'}),url=URL.createObjectURL(b),a=el('a');a.href=url;a.download='accessreview-'+state.run_id.slice(0,12)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Export prepared. Check your browser downloads; no account changed.')};
+</script></body></html>

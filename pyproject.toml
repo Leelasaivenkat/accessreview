@@ -1,0 +1,14 @@
+[build-system]
+requires=["setuptools>=61"]
+build-backend="setuptools.build_meta"
+[project]
+name="accessreview-local"
+version="1.0.0"
+description="Offline HR access entitlement reconciliation and human review queue"
+requires-python=">=3.10"
+license={text="MIT"}
+dependencies=[]
+[project.scripts]
+accessreview="accessreview.cli:main"
+[tool.setuptools.packages.find]
+include=["accessreview*"]

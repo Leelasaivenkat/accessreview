@@ -1,0 +1,9 @@
+employee_id,status,role,previous_role,effective_date
+E001,terminated,Sales,,2026-12-20
+E002,active,Finance,Sales,2026-12-05
+E003,active,HR,,2026-09-01
+E004,active,HR,,2026-09-01
+E005,leave,Sales,,2026-12-01
+E006,active,Finance,,2026-09-01
+E007,active,Unknown,,2026-09-01
+E008,active,Sales,,2026-09-01

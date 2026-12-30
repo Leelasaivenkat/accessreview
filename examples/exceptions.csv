@@ -1,0 +1,4 @@
+employee_id,system,entitlement,approved_by,starts,expires
+E003,HRIS,PayrollExport,APP01,2026-11-01,2026-12-15
+E006,ERP,Admin,APP02,2026-12-01,2027-01-31
+E999,CRM,SalesRead,APP03,2026-12-01,2027-01-31
